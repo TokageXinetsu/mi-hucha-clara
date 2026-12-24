@@ -1,0 +1,71 @@
+====================================================================
+  MI HUCHA CLARA — App privada de gastos y ahorro para móvil Samsung
+====================================================================
+
+1. CÓMO PONERLA EN EL MÓVIL SAMSUNG DE TU MADRE (EN 1 MINUTO)
+-------------------------------------------------------------
+Esta aplicación está preparada como App Móvil Instalable (PWA) para
+Samsung (Android), con icono propio y funcionamiento 100 % SIN INTERNET.
+
+PASO 1 (desde tu ordenador, solo se hace una vez):
+  Para que Android/Samsung permita instalarla como una app real con
+  icono en la pantalla principal y sin barra de navegador, sube la
+  carpeta "mi-hucha-clara" a un alojamiento estático gratuito HTTPS:
+  - Opción rapidísima: entra en https://app.netlify.com/drop y arrastra
+    toda la carpeta "mi-hucha-clara". Te dará un enlace https://...
+  - Otras opciones gratuitas: GitHub Pages, Cloudflare Pages o Firebase.
+
+  ¿Y LA PRIVACIDAD? (MUY IMPORTANTE):
+  Ese enlace solo sirve el código vacío de la app. NO tiene servidor ni
+  base de datos. TODOS los gastos, ingresos, huchas y la clave PIN de
+  tu madre se guardan EXCLUSIVAMENTE dentro de la memoria privada de su
+  Samsung y NUNCA salen de su teléfono. Si otra persona entrara a ese
+  enlace, solo vería un cuaderno vacío.
+
+PASO 2 (en el Samsung de tu madre, una sola vez):
+  1. Ábrele ese enlace en Google Chrome (o en Samsung Internet).
+  2. Pulsa el botón verde "📲 Instalar app" que aparecerá arriba
+     (o pulsa los 3 puntitos ⋮ -> "Instalar aplicación" /
+     "Añadir a pantalla de inicio").
+  3. ¡Listo! Ya tiene el icono verde "Mi Hucha" en la pantalla de inicio
+     de su Samsung, igual que WhatsApp.
+
+A PARTIR DE ESE MOMENTO:
+  - Abre a pantalla completa, sin barras del navegador.
+  - Funciona 100 % SIN INTERNET (en el supermercado, en la calle, etc.).
+  - Protege los datos en el móvil con almacenamiento persistente.
+
+2. PRIVACIDAD TOTAL (SOLO ELLA PUEDE VERLO)
+-------------------------------------------
+- Entra en "Ajustes" -> "Activar clave de 4 números" (PIN).
+- Le pedirá sus 4 números con un teclado grande cada vez que abra la app
+  (y se volverá a bloquear sola si apaga la pantalla o cambia de app
+  durante más de 2 minutos).
+- Puede guardar una "pista personal" por si algún día se le olvida.
+
+3. PENSADA PARA USARLA SIN SABER DE TECNOLOGÍA
+----------------------------------------------
+- Botones A / A+ / A++ arriba para agrandar la letra al instante.
+- Dos botones enormes nada más abrir:
+    "➖ Apuntar un gasto" y "➕ Apuntar un ingreso".
+- Teclado numérico automático en el Samsung y formato en euros (€) que
+  acepta tanto coma (12,50) como punto (12.50).
+- Semáforo mensual (verde / amarillo / rojo) y aviso claro de cuánto
+  puede gastar HOY para cumplir su ahorro.
+- Aviso de "gastos pequeños" (≤ 12 €) para frenar los gastos hormiga.
+- Gastos fijos (luz, agua, teléfono...) que se apuntan con un toque.
+- Mis huchas (metas de ahorro) y lista "Lo pienso 2 días" para evitar
+  compras impulsivas.
+- Botón "Deshacer" tras cada acción para que nunca tenga miedo a tocar.
+
+4. PROBARLA EN EL ORDENADOR ANTES DE PASARLA AL MÓVIL
+-----------------------------------------------------
+También puedes hacer doble clic en "index.html" en tu ordenador para
+verla y probarla al instante (incluye botón "Ver primero un mes de
+ejemplo para probar").
+
+5. COPIA DE SEGURIDAD
+---------------------
+En "Ajustes" -> "Guardar copia de seguridad" descarga un archivo .json
+en "Mis archivos -> Descargas" del Samsung por si algún día cambia de
+teléfono. También puede exportar sus gastos en formato Excel (.csv).

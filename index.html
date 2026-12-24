@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="es" data-font-size="normal">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1B6B50">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Mi Hucha">
+  <meta name="description" content="Mi Hucha Clara: cuaderno privado y muy fácil de usar en el móvil para llevar los gastos en euros y ahorrar cada mes.">
+  <title>Mi Hucha Clara — Tus gastos y ahorros</title>
+  <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <script>
+    /* Evita mostrar datos privados antes de pedir el PIN y aplica el tamaño de letra guardado */
+    (function () {
+      try {
+        var raw = localStorage.getItem('mi_hucha_clara_v1');
+        if (!raw) return;
+        var data = JSON.parse(raw);
+        if (data && data.settings) {
+          if (data.settings.fontSize) {
+            document.documentElement.setAttribute('data-font-size', data.settings.fontSize);
+          }
+          if (data.settings.pinEnabled && data.settings.pinHash) {
+            document.documentElement.classList.add('pin-locked');
+          }
+        }
+      } catch (e) { /* sin acción */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ================= PANTALLA DE BLOQUEO CON PIN ================= -->
+  <div id="pin-lock-screen" class="overlay-screen" role="dialog" aria-modal="true" aria-labelledby="pin-lock-title" hidden>
+    <div class="pin-card">
+      <div class="pin-brand">
+        <img src="icon.svg" alt="" width="56" height="56">
+        <h1 id="pin-lock-title">Mi Hucha Clara</h1>
+        <p class="muted" id="pin-lock-subtitle">Escribe tu clave privada de 4 números para entrar</p>
+      </div>
+
+      <div class="pin-dots" id="pin-lock-dots" aria-live="polite" aria-label="Números escritos: 0 de 4">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <p id="pin-lock-error" class="inline-error" role="alert" hidden></p>
+
+      <div class="keypad" id="pin-lock-keypad" aria-label="Teclado numérico">
+        <button type="button" class="key-btn" data-pin-key="1">1</button>
+        <button type="button" class="key-btn" data-pin-key="2">2</button>
+        <button type="button" class="key-btn" data-pin-key="3">3</button>
+        <button type="button" class="key-btn" data-pin-key="4">4</button>
+        <button type="button" class="key-btn" data-pin-key="5">5</button>
+        <button type="button" class="key-btn" data-pin-key="6">6</button>
+        <button type="button" class="key-btn" data-pin-key="7">7</button>
+        <button type="button" class="key-btn" data-pin-key="8">8</button>
+        <button type="button" class="key-btn" data-pin-key="9">9</button>
+        <button type="button" class="key-btn key-btn-muted" data-pin-key="clear">Limpiar</button>
+        <button type="button" class="key-btn" data-pin-key="0">0</button>
+        <button type="button" class="key-btn key-btn-muted" data-pin-key="back">⌫ Borrar</button>
+      </div>
+
+      <div class="pin-help-area">
+        <button type="button" id="btn-show-pin-hint" class="link-btn" hidden>¿No recuerdas tu clave? Ver mi pista</button>
+        <p id="pin-hint-box" class="hint-pill" hidden></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PANTALLA DE BIENVENIDA (PRIMERA VEZ) ================= -->
+  <div id="welcome-screen" class="overlay-screen" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>
+    <div class="welcome-card">
+      <div class="welcome-header">
+        <img src="icon.svg" alt="" width="64" height="64">
+        <h1 id="welcome-title">¡Bienvenida a Mi Hucha Clara!</h1>
+        <p class="welcome-lead">
+          Un cuaderno sencillo para ver en qué gastas tus euros y ayudarte a ahorrar sin complicaciones.
+        </p>
+        <div class="privacy-note">
+          <span aria-hidden="true">🔒</span>
+          <span><strong>Solo tú puedes verlo:</strong> todo se guarda en este dispositivo y nunca se envía a internet.</span>
+        </div>
+      </div>
+
+      <form id="welcome-form" class="welcome-form" novalidate>
+        <div class="field-group">
+          <label for="welcome-name">¿Cómo te gustaría que te saludemos? <span class="optional-tag">(opcional)</span></label>
+          <input type="text" id="welcome-name" maxlength="40" placeholder="Ejemplo: Mamá, Carmen, María...">
+        </div>
+
+        <div class="two-col-fields">
+          <div class="field-group">
+            <label for="welcome-income">¿Cuánto dinero entra al mes? (€)</label>
+            <div class="euro-input-wrap">
+              <input type="text" inputmode="decimal" id="welcome-income" placeholder="1.200">
+              <span class="euro-suffix">€</span>
+            </div>
+            <small class="field-hint">Pensión, sueldo o ingresos habituales.</small>
+          </div>
+
+          <div class="field-group">
+            <label for="welcome-savings">¿Cuánto te gustaría ahorrar al mes? (€)</label>
+            <div class="euro-input-wrap">
+              <input type="text" inputmode="decimal" id="welcome-savings" placeholder="200">
+              <span class="euro-suffix">€</span>
+            </div>
+            <small class="field-hint">Puedes cambiarlo en cualquier momento.</small>
+          </div>
+        </div>
+
+        <div id="welcome-preview" class="welcome-preview" aria-live="polite">
+          Puedes dejar estas cifras en blanco y ponerlas luego en <strong>Ahorro y Topes</strong>.
+        </div>
+
+        <div class="welcome-actions">
+          <button type="submit" class="btn btn-primary btn-xl">✓ Empezar a usar mi cuaderno</button>
+          <button type="button" id="btn-welcome-demo" class="btn btn-outline btn-lg">
+            👀 Ver primero un mes de ejemplo para probar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= APLICACIÓN PRINCIPAL ================= -->
+  <div id="app-shell" class="app-shell">
+    <!-- Cabecera superior -->
+    <header class="app-header no-print">
+      <div class="header-inner">
+        <div class="brand-block">
+          <img src="icon.svg" alt="" width="44" height="44" class="brand-logo">
+          <div>
+            <div class="brand-title">Mi Hucha Clara</div>
+            <div class="brand-subtitle" id="header-greeting">Tu cuaderno privado en euros</div>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <div class="font-control" role="group" aria-label="Tamaño de la letra">
+            <span class="font-control-label">Letra:</span>
+            <button type="button" class="font-btn" data-set-font="normal" title="Letra normal">A</button>
+            <button type="button" class="font-btn" data-set-font="large" title="Letra grande">A+</button>
+            <button type="button" class="font-btn" data-set-font="xlarge" title="Letra muy grande">A++</button>
+          </div>
+
+          <button type="button" id="btn-header-lock" class="btn btn-lock" hidden>
+            🔒 Bloquear
+          </button>
+          <button type="button" id="btn-header-privacy" class="privacy-chip" title="Ir a Privacidad y PIN">
+            🔒 Privado
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegación principal (Escritorio) -->
+      <nav class="main-nav" aria-label="Secciones principales">
+        <button type="button" class="nav-tab is-active" data-view="inicio">
+          <span class="nav-icon" aria-hidden="true">🏠</span>
+          <span class="nav-label">Inicio</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="movimientos">
+          <span class="nav-icon" aria-hidden="true">📋</span>
+          <span class="nav-label">Mis gastos</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="ahorro">
+          <span class="nav-icon" aria-hidden="true">🐷</span>
+          <span class="nav-label">Ahorro y Topes</span>
+        </button>
+        <button type="button" class="nav-tab" data-view="ajustes">
+          <span class="nav-icon" aria-hidden="true">⚙️</span>
+          <span class="nav-label">Ajustes</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Banner si está en modo datos de ejemplo -->
+    <div id="demo-banner" class="demo-banner no-print" hidden>
+      <div class="demo-banner-inner">
+        <span>👀 Estás viendo <strong>datos de ejemplo</strong> para practicar sin miedo.</span>
+        <button type="button" id="btn-clear-demo" class="btn btn-sm btn-primary">Empezar con mis datos reales</button>
+      </div>
+    </div>
+
+    <!-- Banner para instalar como app en el móvil (solo cuando el navegador lo ofrece) -->
+    <div id="install-banner" class="install-banner no-print" hidden>
+      <div class="install-banner-inner">
+        <span>📲 Pon <strong>Mi Hucha Clara</strong> en la pantalla de inicio de tu móvil para abrirla con un toque (sin internet).</span>
+        <div class="install-banner-actions">
+          <button type="button" id="btn-install-banner" class="btn btn-sm btn-primary">📲 Instalar app</button>
+          <button type="button" id="btn-dismiss-install" class="btn btn-sm btn-outline">Ahora no</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contenido principal -->
+    <main class="main-content">
+      <!-- Encabezado solo visible al imprimir -->
+      <div class="print-only print-header">
+        <h1>Mi Hucha Clara — Resumen mensual</h1>
+        <p id="print-month-label"></p>
+      </div>
+
+      <!-- ================= VISTA 1: INICIO ================= -->
+      <section id="view-inicio" class="view-section is-active" aria-label="Inicio">
+        <!-- Selector de mes -->
+        <div class="month-bar no-print">
+          <button type="button" class="btn btn-outline month-nav-btn" data-month-shift="-1" aria-label="Mes anterior">
+            <span aria-hidden="true">←</span><span class="month-btn-text"> Anterior</span>
+          </button>
+          <div class="month-center">
+            <h1 class="month-title" id="inicio-month-title">Diciembre 2026</h1>
+            <button type="button" class="link-btn btn-back-today" data-month-today hidden>Volver a este mes</button>
+          </div>
+          <button type="button" class="btn btn-outline month-nav-btn" data-month-shift="1" aria-label="Mes siguiente">
+            <span class="month-btn-text">Siguiente </span><span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <!-- 2 BOTONES GRANDES PARA APUNTAR -->
+        <div class="hero-actions no-print">
+          <button type="button" id="btn-add-expense" class="action-card action-expense">
+            <span class="action-icon" aria-hidden="true">➖</span>
+            <span class="action-text">
+              <strong>Apuntar un gasto</strong>
+              <small>Compra, supermercado, recibos, café...</small>
+            </span>
+          </button>
+          <button type="button" id="btn-add-income" class="action-card action-income">
+            <span class="action-icon" aria-hidden="true">➕</span>
+            <span class="action-text">
+              <strong>Apuntar un ingreso</strong>
+              <small>Pensión, sueldo, ayuda o extra...</small>
+            </span>
+          </button>
+        </div>
+
+        <!-- Aviso amable de gastos fijos pendientes del mes -->
+        <div id="fixed-bills-banner" class="banner-card banner-info no-print" hidden>
+          <div class="banner-body">
+            <span class="banner-icon" aria-hidden="true">📅</span>
+            <div>
+              <strong id="fixed-bills-banner-title">Tienes gastos fijos pendientes este mes</strong>
+              <p id="fixed-bills-banner-desc" class="muted"></p>
+            </div>
+          </div>
+          <button type="button" id="btn-apply-fixed-banner" class="btn btn-primary">
+            ✓ Apuntarlos todos ahora
+          </button>
+        </div>
+
+        <!-- Tarjeta principal: Semáforo del mes -->
+        <article class="card summary-hero-card" id="monthly-summary-card">
+          <div class="card-header-row">
+            <h2 class="card-title">¿Cómo vas este mes?</h2>
+            <span id="status-badge" class="status-badge status-good">Vas muy bien</span>
+          </div>
+
+          <div class="budget-headline" id="budget-headline">
+            <!-- Rellenado dinámicamente -->
+          </div>
+
+          <div class="progress-track progress-lg" role="progressbar" id="monthly-progress-wrap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="monthly-progress-bar"></div>
+          </div>
+          <div class="progress-caption" id="monthly-progress-caption"></div>
+
+          <!-- Guía diaria clara -->
+          <div class="daily-guide-box" id="daily-guide-box">
+            <!-- Rellenado dinámicamente -->
+          </div>
+
+          <!-- Comparativa suave con el mes anterior -->
+          <div class="comparison-note" id="month-comparison-note" hidden></div>
+
+          <!-- 3 Cajas resumen: Ingresos / Gastos / Ahorro -->
+          <div class="kpi-grid">
+            <div class="kpi-tile kpi-income">
+              <span class="kpi-label">Dinero que ha entrado</span>
+              <strong class="kpi-value" id="kpi-income">0,00 €</strong>
+            </div>
+            <div class="kpi-tile kpi-expense">
+              <span class="kpi-label">Dinero gastado</span>
+              <strong class="kpi-value" id="kpi-expense">0,00 €</strong>
+            </div>
+            <div class="kpi-tile kpi-balance">
+              <span class="kpi-label">Lo que ahorras este mes</span>
+              <strong class="kpi-value" id="kpi-balance">0,00 €</strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Consejos suaves basados en tus datos (gastos hormiga, alertas, ahorro evitado) -->
+        <article class="card insights-card" id="insights-card" hidden>
+          <h2 class="card-title">💡 Avisos útiles para ahorrar mejor</h2>
+          <ul class="insights-list" id="insights-list"></ul>
+        </article>
+
+        <!-- Desglose visual por categorías -->
+        <article class="card">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">¿En qué se te va el dinero?</h2>
+              <p class="muted">Pulsa sobre cualquier categoría para ver esos gastos en detalle.</p>
+            </div>
+          </div>
+          <div id="category-breakdown-list" class="breakdown-list">
+            <!-- Rellenado dinámicamente -->
+          </div>
+        </article>
+
+        <!-- Últimos movimientos -->
+        <article class="card">
+          <div class="card-header-row">
+            <h2 class="card-title">Últimos apuntes del mes</h2>
+            <button type="button" id="btn-go-all-tx" class="btn btn-outline btn-sm no-print">
+              Ver todos →
+            </button>
+          </div>
+          <div id="recent-tx-list" class="tx-list">
+            <!-- Rellenado dinámicamente -->
+          </div>
+        </article>
+      </section>
+
+      <!-- ================= VISTA 2: MIS GASTOS (MOVIMIENTOS) ================= -->
+      <section id="view-movimientos" class="view-section" aria-label="Mis gastos y movimientos" hidden>
+        <div class="month-bar no-print">
+          <button type="button" class="btn btn-outline month-nav-btn" data-month-shift="-1" aria-label="Mes anterior">
+            <span aria-hidden="true">←</span><span class="month-btn-text"> Anterior</span>
+          </button>
+          <div class="month-center">
+            <h1 class="month-title" id="mov-month-title">Diciembre 2026</h1>
+            <button type="button" class="link-btn btn-back-today" data-month-today hidden>Volver a este mes</button>
+          </div>
+          <button type="button" class="btn btn-outline month-nav-btn" data-month-shift="1" aria-label="Mes siguiente">
+            <span class="month-btn-text">Siguiente </span><span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div class="mov-toolbar no-print">
+          <div class="mov-quick-add">
+            <button type="button" class="btn btn-expense" data-open-tx="expense">➖ Apuntar gasto</button>
+            <button type="button" class="btn btn-primary" data-open-tx="income">➕ Apuntar ingreso</button>
+          </div>
+          <button type="button" id="btn-print-month" class="btn btn-outline">🖨️ Imprimir este mes</button>
+        </div>
+
+        <div class="summary-strip" id="mov-summary-strip">
+          <!-- Ingresos / Gastos / Saldo -->
+        </div>
+
+        <article class="card filter-card no-print">
+          <div class="filter-tabs" role="group" aria-label="Tipo de movimiento">
+            <button type="button" class="filter-tab is-active" data-filter-type="all">Todos</button>
+            <button type="button" class="filter-tab" data-filter-type="expense">Solo gastos</button>
+            <button type="button" class="filter-tab" data-filter-type="income">Solo ingresos</button>
+          </div>
+
+          <div class="filter-controls">
+            <div class="field-group compact">
+              <label for="filter-category">Tipo de gasto:</label>
+              <select id="filter-category">
+                <option value="all">Todas las categorías</option>
+              </select>
+            </div>
+
+            <div class="field-group compact">
+              <label for="filter-search">Buscar por palabra:</label>
+              <input type="search" id="filter-search" placeholder="Ejemplo: Mercadona, luz, farmacia...">
+            </div>
+
+            <button type="button" id="btn-reset-filters" class="btn btn-outline" hidden>
+              ✕ Quitar filtros
+            </button>
+          </div>
+        </article>
+
+        <div id="all-tx-list" class="tx-grouped-list">
+          <!-- Rellenado dinámicamente -->
+        </div>
+      </section>
+
+      <!-- ================= VISTA 3: AHORRO Y TOPES ================= -->
+      <section id="view-ahorro" class="view-section" aria-label="Ahorro y topes" hidden>
+        <h1 class="page-heading">Mi plan de ahorro y topes</h1>
+
+        <!-- 1. Plan mensual -->
+        <article class="card">
+          <h2 class="card-title">1. Mi presupuesto de cada mes</h2>
+          <p class="muted">
+            Indica cuánto entra normalmente al mes y cuánto quieres guardar. Así te avisaremos a tiempo si estás gastando de más.
+          </p>
+
+          <form id="plan-form" class="plan-form" novalidate>
+            <div class="three-col-fields">
+              <div class="field-group">
+                <label for="plan-income">Ingresos habituales al mes (€)</label>
+                <div class="euro-input-wrap">
+                  <input type="text" inputmode="decimal" id="plan-income" placeholder="1.200">
+                  <span class="euro-suffix">€</span>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="plan-savings">Objetivo de ahorro al mes (€)</label>
+                <div class="euro-input-wrap">
+                  <input type="text" inputmode="decimal" id="plan-savings" placeholder="200">
+                  <span class="euro-suffix">€</span>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="plan-limit">Tope máximo para gastar al mes (€)</label>
+                <div class="euro-input-wrap">
+                  <input type="text" inputmode="decimal" id="plan-limit" placeholder="1.000">
+                  <span class="euro-suffix">€</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="plan-actions">
+              <button type="button" id="btn-calc-limit" class="btn btn-outline">
+                Calcular tope automáticamente (Ingresos − Ahorro)
+              </button>
+              <button type="submit" class="btn btn-primary btn-lg">✓ Guardar mi plan mensual</button>
+            </div>
+          </form>
+        </article>
+
+        <!-- 2. Topes por categoría -->
+        <article class="card">
+          <h2 class="card-title">2. Topes por tipo de gasto <span class="optional-tag">(opcional)</span></h2>
+          <p class="muted">
+            Si hay algún gasto que quieres vigilar más de cerca (por ejemplo, supermercado o bares y cafés), ponle un tope mensual.
+          </p>
+          <div id="category-limits-list" class="limits-grid">
+            <!-- Rellenado dinámicamente -->
+          </div>
+          <div class="card-footer-actions">
+            <button type="button" id="btn-save-cat-limits" class="btn btn-primary btn-lg">
+              ✓ Guardar topes por categoría
+            </button>
+          </div>
+        </article>
+
+        <!-- 3. Gastos fijos mensuales -->
+        <article class="card">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">3. Gastos fijos de todos los meses</h2>
+              <p class="muted">
+                Recibos que pagas siempre (luz, agua, alquiler, teléfono...). Guárdalos una vez y apúntalos cada mes con un solo botón.
+              </p>
+            </div>
+            <button type="button" id="btn-apply-fixed-page" class="btn btn-primary" hidden>
+              ✓ Apuntar en este mes
+            </button>
+          </div>
+
+          <div id="fixed-bills-list" class="fixed-list">
+            <!-- Rellenado dinámicamente -->
+          </div>
+
+          <form id="fixed-bill-form" class="inline-add-form" novalidate>
+            <h3 class="sub-heading">Añadir un gasto fijo</h3>
+            <div class="three-col-fields">
+              <div class="field-group">
+                <label for="fixed-name">Nombre del recibo</label>
+                <input type="text" id="fixed-name" maxlength="60" placeholder="Ej: Recibo de la luz, Internet...">
+              </div>
+              <div class="field-group">
+                <label for="fixed-amount">Importe aproximado (€)</label>
+                <div class="euro-input-wrap">
+                  <input type="text" inputmode="decimal" id="fixed-amount" placeholder="60,00">
+                  <span class="euro-suffix">€</span>
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="fixed-category">Categoría</label>
+                <select id="fixed-category"></select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-outline btn-lg">+ Añadir gasto fijo</button>
+          </form>
+        </article>
+
+        <!-- 4. Mis huchas (Metas de ahorro) -->
+        <article class="card">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">4. Mis huchas de ahorro</h2>
+              <p class="muted">
+                Separa ilusiones o reservas (por ejemplo: imprevistos, vacaciones o regalos) y mira cómo van creciendo.
+              </p>
+            </div>
+            <button type="button" id="btn-new-goal" class="btn btn-primary">+ Nueva hucha</button>
+          </div>
+
+          <div id="goals-list" class="goals-grid">
+            <!-- Rellenado dinámicamente -->
+          </div>
+        </article>
+
+        <!-- 5. Lista "Lo pienso 2 días" (Frenar compras impulsivas) -->
+        <article class="card pause-card">
+          <div class="card-header-row">
+            <div>
+              <h2 class="card-title">5. Lista «Lo pienso 2 días»</h2>
+              <p class="muted">
+                ¿Ves algo que te apetece comprar pero no es urgente? Apúntalo aquí y espera 48 horas. Si decides no comprarlo, ¡te quedas ese dinero ahorrado!
+              </p>
+            </div>
+            <div class="saved-badge" id="wish-saved-badge" hidden>
+              🎉 Ahorrado evitando caprichos: <strong id="wish-saved-total">0,00 €</strong>
+            </div>
+          </div>
+
+          <form id="wish-form" class="inline-add-form" novalidate>
+            <div class="two-col-fields">
+              <div class="field-group">
+                <label for="wish-name">¿Qué te apetece comprar?</label>
+                <input type="text" id="wish-name" maxlength="70" placeholder="Ej: Bolso nuevo, zapatos, adorno...">
+              </div>
+              <div class="field-group">
+                <label for="wish-amount">¿Cuánto cuesta? (€)</label>
+                <div class="euro-input-wrap">
+                  <input type="text" inputmode="decimal" id="wish-amount" placeholder="35,00">
+                  <span class="euro-suffix">€</span>
+                </div>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-outline btn-lg">⏳ Apuntar y pensarlo 2 días</button>
+          </form>
+
+          <div id="wish-list" class="wish-list">
+            <!-- Rellenado dinámicamente -->
+          </div>
+        </article>
+      </section>
+
+      <!-- ================= VISTA 4: AJUSTES Y PRIVACIDAD ================= -->
+      <section id="view-ajustes" class="view-section" aria-label="Ajustes y privacidad" hidden>
+        <h1 class="page-heading">Ajustes, Privacidad y Ayuda</h1>
+
+        <!-- Privacidad y PIN -->
+        <article class="card">
+          <h2 class="card-title">🔒 Privacidad y clave secreta (PIN)</h2>
+          <div class="privacy-note">
+            <span aria-hidden="true">🛡️</span>
+            <span>
+              <strong>Tus cuentas son 100 % privadas.</strong> Todos tus gastos y ahorros se guardan únicamente dentro de tu móvil. Ninguna empresa ni otra persona puede verlos.
+            </span>
+          </div>
+
+          <div class="pin-status-box" id="pin-status-box">
+            <!-- Rellenado dinámicamente -->
+          </div>
+        </article>
+
+        <!-- Instalar como app en el móvil (Samsung / Android / iPhone) -->
+        <article class="card" id="install-settings-card">
+          <h2 class="card-title">📲 Poner icono en tu móvil</h2>
+          <div id="install-status-box">
+            <!-- Rellenado dinámicamente -->
+          </div>
+        </article>
+
+        <!-- Tamaño de letra -->
+        <article class="card">
+          <h2 class="card-title">🔤 Tamaño de la letra</h2>
+          <p class="muted">Elige el tamaño con el que leas más cómoda.</p>
+          <div class="font-size-cards" role="group" aria-label="Elegir tamaño de letra">
+            <button type="button" class="size-choice-card" data-set-font="normal">
+              <span class="size-sample size-sample-normal">Aa</span>
+              <strong>Normal</strong>
+              <small>Claro y cómodo</small>
+            </button>
+            <button type="button" class="size-choice-card" data-set-font="large">
+              <span class="size-sample size-sample-large">Aa</span>
+              <strong>Grande</strong>
+              <small>Más fácil de leer</small>
+            </button>
+            <button type="button" class="size-choice-card" data-set-font="xlarge">
+              <span class="size-sample size-sample-xlarge">Aa</span>
+              <strong>Muy grande</strong>
+              <small>Máxima comodidad</small>
+            </button>
+          </div>
+        </article>
+
+        <!-- Nombre personal -->
+        <article class="card">
+          <h2 class="card-title">👤 Tu nombre</h2>
+          <form id="profile-form" class="profile-form" novalidate>
+            <div class="field-group">
+              <label for="settings-name">Nombre para el saludo de bienvenida</label>
+              <input type="text" id="settings-name" maxlength="40" placeholder="Ejemplo: Mamá, Carmen...">
+            </div>
+            <button type="submit" class="btn btn-primary">✓ Guardar nombre</button>
+          </form>
+        </article>
+
+        <!-- Copia de seguridad y Excel -->
+        <article class="card">
+          <h2 class="card-title">💾 Copia de seguridad</h2>
+          <p class="muted">
+            Como tus datos están solo en este aparato, te recomendamos guardar una copia de vez en cuando por si algún día cambias de ordenador o móvil.
+          </p>
+          <div class="backup-actions">
+            <button type="button" id="btn-export-json" class="btn btn-primary btn-lg">
+              ⬇️ Guardar copia de seguridad
+            </button>
+            <label for="input-import-json" class="btn btn-outline btn-lg file-btn-label">
+              ⬆️ Recuperar una copia guardada
+            </label>
+            <input type="file" id="input-import-json" accept=".json,application/json" hidden>
+            <button type="button" id="btn-export-csv" class="btn btn-outline btn-lg">
+              📄 Descargar tabla para Excel
+            </button>
+          </div>
+        </article>
+
+        <!-- Guía rápida paso a paso -->
+        <article class="card guide-card">
+          <h2 class="card-title">❓ Guía rápida: ¿Cómo se usa?</h2>
+          <ol class="guide-steps">
+            <li>
+              <strong>Apunta cada gasto en 5 segundos:</strong> en <em>Inicio</em>, pulsa el botón rojo grande <strong>«Apuntar un gasto»</strong>, escribe cuántos euros fueron, elige el dibujo (Supermercado, Casa, Cafés...) y pulsa <strong>Guardar</strong>.
+            </li>
+            <li>
+              <strong>Mira tu semáforo y tu límite diario:</strong> en <em>Inicio</em> verás siempre en verde, amarillo o rojo cómo vas este mes y cuántos euros puedes gastar hoy para cumplir tu ahorro.
+            </li>
+            <li>
+              <strong>Evita gastar de más sin darte cuenta:</strong> si te apetece comprar algo que no es urgente, apúntalo en <strong>«Lo pienso 2 días»</strong> (dentro de <em>Ahorro y Topes</em>) antes de comprarlo.
+            </li>
+            <li>
+              <strong>Si te equivocas, no pasa nada:</strong> justo al guardar o borrar aparece un botón <strong>«Deshacer»</strong>, y siempre puedes editar o borrar cualquier apunte en <em>Mis gastos</em>.
+            </li>
+          </ol>
+        </article>
+
+        <!-- Zona de pruebas y reinicio -->
+        <article class="card danger-zone-card">
+          <h2 class="card-title">🧹 Pruebas y empezar de cero</h2>
+          <p class="muted">
+            Puedes probar la aplicación con un mes de ejemplo o borrarlo todo para empezar limpia.
+          </p>
+          <div class="backup-actions">
+            <button type="button" id="btn-load-demo-settings" class="btn btn-outline">
+              👀 Cargar datos de ejemplo
+            </button>
+            <button type="button" id="btn-reset-all" class="btn btn-danger-outline">
+              🗑️ Borrar todos mis datos
+            </button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- Navegación inferior para móvil -->
+    <nav class="mobile-nav no-print" aria-label="Menú inferior">
+      <button type="button" class="mobile-nav-btn is-active" data-view="inicio">
+        <span aria-hidden="true">🏠</span>
+        <span>Inicio</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="movimientos">
+        <span aria-hidden="true">📋</span>
+        <span>Gastos</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="ahorro">
+        <span aria-hidden="true">🐷</span>
+        <span>Ahorro</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-view="ajustes">
+        <span aria-hidden="true">⚙️</span>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= MODAL: APUNTAR / EDITAR GASTO O INGRESO ================= -->
+  <div id="tx-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title" hidden>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="tx-modal-title">Apuntar un gasto</h2>
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="tx-modal">✕ Cerrar</button>
+      </div>
+
+      <form id="tx-form" novalidate>
+        <input type="hidden" id="tx-id">
+        <input type="hidden" id="tx-type" value="expense">
+
+        <!-- Paso 1: Importe -->
+        <div class="field-group">
+          <label for="tx-amount" id="tx-amount-label" class="big-label">1. ¿Cuánto has gastado? (€)</label>
+          <div class="euro-input-wrap euro-input-xl">
+            <input type="text" inputmode="decimal" id="tx-amount" placeholder="0,00" autocomplete="off" required>
+            <span class="euro-suffix">€</span>
+          </div>
+          <p id="tx-amount-error" class="inline-error" role="alert" hidden></p>
+
+          <div class="quick-amounts" id="tx-quick-amounts" aria-label="Cantidades rápidas">
+            <span class="quick-label">O pulsa una cantidad rápida:</span>
+            <button type="button" class="chip-btn" data-quick-amount="2">2 €</button>
+            <button type="button" class="chip-btn" data-quick-amount="5">5 €</button>
+            <button type="button" class="chip-btn" data-quick-amount="10">10 €</button>
+            <button type="button" class="chip-btn" data-quick-amount="20">20 €</button>
+            <button type="button" class="chip-btn" data-quick-amount="50">50 €</button>
+          </div>
+        </div>
+
+        <!-- Paso 2: Categoría -->
+        <div class="field-group">
+          <span class="big-label" id="tx-cat-label">2. ¿En qué lo has gastado?</span>
+          <div id="tx-category-grid" class="category-picker-grid" role="radiogroup" aria-labelledby="tx-cat-label">
+            <!-- Generado por JS -->
+          </div>
+          <p id="tx-cat-error" class="inline-error" role="alert" hidden></p>
+        </div>
+
+        <!-- Paso 3: Descripción -->
+        <div class="field-group">
+          <label for="tx-note" class="big-label">3. Nota corta <span class="optional-tag">(opcional)</span></label>
+          <input type="text" id="tx-note" maxlength="80" placeholder="Ejemplo: Mercadona, panadería, recibo del agua...">
+        </div>
+
+        <!-- Paso 4: Fecha -->
+        <div class="field-group">
+          <span class="big-label">4. ¿Cuándo fue?</span>
+          <div class="date-quick-row">
+            <button type="button" class="date-pill is-active" data-date-preset="today">Hoy</button>
+            <button type="button" class="date-pill" data-date-preset="yesterday">Ayer</button>
+            <button type="button" class="date-pill" data-date-preset="other">Otro día</button>
+          </div>
+          <div id="tx-date-custom-wrap" class="date-custom-wrap" hidden>
+            <label for="tx-date" class="sr-only">Elige la fecha</label>
+            <input type="date" id="tx-date" required>
+          </div>
+        </div>
+
+        <!-- Opción de gasto fijo (solo para gastos nuevos) -->
+        <label class="checkbox-card" id="tx-fixed-option">
+          <input type="checkbox" id="tx-also-fixed">
+          <span>
+            <strong>Guardar también como gasto fijo de todos los meses</strong>
+            <small>Útil para luz, agua, teléfono o alquiler.</small>
+          </span>
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline btn-lg" data-close-modal="tx-modal">Cancelar</button>
+          <button type="submit" id="tx-submit-btn" class="btn btn-expense btn-xl">✓ Guardar gasto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CREAR / EDITAR HUCHA ================= -->
+  <div id="goal-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="goal-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="goal-modal-title">Crear una hucha nueva</h2>
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="goal-modal">✕ Cerrar</button>
+      </div>
+      <form id="goal-form" novalidate>
+        <input type="hidden" id="goal-id">
+        <div class="field-group">
+          <label for="goal-name">¿Para qué es esta hucha?</label>
+          <input type="text" id="goal-name" maxlength="50" placeholder="Ej: Imprevistos, Vacaciones, Regalos..." required>
+        </div>
+        <div class="field-group">
+          <label for="goal-target">¿Cuánto dinero quieres juntar? (€)</label>
+          <div class="euro-input-wrap">
+            <input type="text" inputmode="decimal" id="goal-target" placeholder="500,00" required>
+            <span class="euro-suffix">€</span>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="goal-saved">¿Cuánto tienes ya guardado en ella? (€)</label>
+          <div class="euro-input-wrap">
+            <input type="text" inputmode="decimal" id="goal-saved" placeholder="0,00">
+            <span class="euro-suffix">€</span>
+          </div>
+        </div>
+        <div class="field-group">
+          <span class="big-label">Elige un dibujo:</span>
+          <div class="emoji-row" id="goal-emoji-picker">
+            <button type="button" class="emoji-btn is-active" data-goal-emoji="🐷">🐷</button>
+            <button type="button" class="emoji-btn" data-goal-emoji="🛡️">🛡️</button>
+            <button type="button" class="emoji-btn" data-goal-emoji="🏖️">🏖️</button>
+            <button type="button" class="emoji-btn" data-goal-emoji="🎁">🎁</button>
+            <button type="button" class="emoji-btn" data-goal-emoji="🏡">🏡</button>
+            <button type="button" class="emoji-btn" data-goal-emoji="❤️">❤️</button>
+          </div>
+        </div>
+        <p id="goal-error" class="inline-error" role="alert" hidden></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="goal-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-lg">✓ Guardar hucha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: METER O SACAR DINERO DE UNA HUCHA ================= -->
+  <div id="goal-move-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="goal-move-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="goal-move-title">Meter dinero en la hucha</h2>
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="goal-move-modal">✕ Cerrar</button>
+      </div>
+      <form id="goal-move-form" novalidate>
+        <input type="hidden" id="goal-move-id">
+        <input type="hidden" id="goal-move-dir" value="add">
+        <p id="goal-move-desc" class="muted"></p>
+        <div class="field-group">
+          <label for="goal-move-amount">¿Cuántos euros?</label>
+          <div class="euro-input-wrap euro-input-xl">
+            <input type="text" inputmode="decimal" id="goal-move-amount" placeholder="20,00" required>
+            <span class="euro-suffix">€</span>
+          </div>
+        </div>
+        <div class="quick-amounts">
+          <button type="button" class="chip-btn" data-goal-quick="10">10 €</button>
+          <button type="button" class="chip-btn" data-goal-quick="20">20 €</button>
+          <button type="button" class="chip-btn" data-goal-quick="50">50 €</button>
+          <button type="button" class="chip-btn" data-goal-quick="100">100 €</button>
+        </div>
+        <p id="goal-move-error" class="inline-error" role="alert" hidden></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="goal-move-modal">Cancelar</button>
+          <button type="submit" id="goal-move-submit" class="btn btn-primary btn-lg">✓ Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CONFIGURAR PIN DE 4 NÚMEROS ================= -->
+  <div id="pin-setup-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pin-setup-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="pin-setup-title">Crear clave secreta (4 números)</h2>
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="pin-setup-modal">✕ Cerrar</button>
+      </div>
+
+      <p id="pin-setup-step-text" class="pin-step-text">Paso 1 de 2: Elige 4 números fáciles de recordar para ti.</p>
+
+      <div class="pin-dots" id="pin-setup-dots">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <p id="pin-setup-error" class="inline-error" role="alert" hidden></p>
+
+      <div class="keypad keypad-compact" id="pin-setup-keypad">
+        <button type="button" class="key-btn" data-setup-key="1">1</button>
+        <button type="button" class="key-btn" data-setup-key="2">2</button>
+        <button type="button" class="key-btn" data-setup-key="3">3</button>
+        <button type="button" class="key-btn" data-setup-key="4">4</button>
+        <button type="button" class="key-btn" data-setup-key="5">5</button>
+        <button type="button" class="key-btn" data-setup-key="6">6</button>
+        <button type="button" class="key-btn" data-setup-key="7">7</button>
+        <button type="button" class="key-btn" data-setup-key="8">8</button>
+        <button type="button" class="key-btn" data-setup-key="9">9</button>
+        <button type="button" class="key-btn key-btn-muted" data-setup-key="clear">Limpiar</button>
+        <button type="button" class="key-btn" data-setup-key="0">0</button>
+        <button type="button" class="key-btn key-btn-muted" data-setup-key="back">⌫ Borrar</button>
+      </div>
+
+      <div id="pin-hint-step" class="field-group" hidden>
+        <label for="pin-setup-hint">Pista personal por si algún día se te olvida <span class="optional-tag">(opcional)</span></label>
+        <input type="text" id="pin-setup-hint" maxlength="60" placeholder="Ejemplo: Año de nacimiento de mi hijo">
+        <small class="field-hint">No escribas los números aquí, solo algo que solo tú entiendas.</small>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="pin-setup-modal">Cancelar</button>
+          <button type="button" id="btn-confirm-pin-setup" class="btn btn-primary btn-lg">🔒 Activar mi clave</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL DE CONFIRMACIÓN AMABLE ================= -->
+  <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+    <div class="modal-card modal-sm">
+      <h2 id="confirm-title">¿Estás segura?</h2>
+      <p id="confirm-message" class="confirm-message"></p>
+      <div class="modal-footer">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-outline btn-lg">No, cancelar</button>
+        <button type="button" id="confirm-ok-btn" class="btn btn-danger btn-lg">Sí, continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= AVISO FLOTANTE CON BOTÓN DESHACER ================= -->
+  <div id="toast-bar" class="toast-bar no-print" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button type="button" id="toast-undo-btn" class="toast-undo-btn" hidden>↩️ Deshacer</button>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
