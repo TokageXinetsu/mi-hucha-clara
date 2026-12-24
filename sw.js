@@ -1,9 +1,9 @@
-const CACHE_NAME = 'mi-hucha-clara-v2';
+const CACHE_NAME = 'mi-hucha-clara-v3';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=3',
+  './app.js?v=3',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -24,16 +24,25 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/* Red primero con respaldo offline: siempre recibe mejoras al instante y funciona sin internet */
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).catch(() => {
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
-      });
-    })
+        return response;
+      })
+      .catch(() =>
+        caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+        })
+      )
   );
 });

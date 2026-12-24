@@ -1571,7 +1571,9 @@
       : 'Escribe tu clave privada de 4 números para entrar.';
 
     document.documentElement.classList.add('pin-locked');
-    document.getElementById('pin-lock-screen').hidden = false;
+    var lockEl = document.getElementById('pin-lock-screen');
+    lockEl.hidden = false;
+    lockEl.scrollTop = 0;
   }
 
   function unlockWithPin() {
@@ -1790,7 +1792,9 @@
      PANTALLA DE BIENVENIDA (PRIMERA VEZ)
      ======================================================================== */
   function showWelcomeScreen() {
-    document.getElementById('welcome-screen').hidden = false;
+    var el = document.getElementById('welcome-screen');
+    el.hidden = false;
+    el.scrollTop = 0;
     updateWelcomePreview();
   }
 
